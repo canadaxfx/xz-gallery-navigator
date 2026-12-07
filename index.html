@@ -162,18 +162,6 @@
         --surface-d:   #f0ead8;
         --border:      #d8ccb8;
       }
-      [data-theme="sapphire"] {
-        --bg-base: #020610; --bg-base-2: #040c1e;
-        --bg-dark: #081535; --bg-mid:    #0d1f4a;
-        --bg-btn:  #081535; --bg-btn-h:  #0d1f4a; --bg-float: #060e2a;
-        --red-rgb: 30, 70, 180; --shad-rgb: 8, 16, 48;
-        --grad-red:   linear-gradient(135deg, #081535 0%, #0d1f4a 100%);
-        --grad-red-h: linear-gradient(135deg, #0d1f4a, #0a1840);
-        --grad-year:  linear-gradient(45deg,  #081535, #0d1f4a);
-        --surface:   rgba(240, 244, 255, 0.98);
-        --surface-0: #f0f4ff; --surface-w: #e0e8f8;
-        --surface-m: #e8eef8; --surface-d: #dce5f5; --border: #c8d0e8;
-      }
       /* 出口 Exit — colours of the 「出口·我们」 tour site (xz-tour.pages.dev): warm black + tour red, no yellow (replaced violet) */
       [data-theme="exit"] {
         --bg-base: #0B0708; --bg-base-2: #120A0C;
@@ -6133,7 +6121,7 @@
           if (window.mgUpdateTone) window.mgUpdateTone(t);
         }
         let saved = localStorage.getItem(KEY) || 'exit';   // default for new visitors: 出口 Exit (was washi-slate)
-        if (saved === 'violet') { saved = 'exit'; localStorage.setItem(KEY, 'exit'); }   // violet was replaced by 出口 Exit
+        if (!['sakura','lunar','exit','washi-garnet','washi-slate'].includes(saved)) { saved = 'exit'; localStorage.setItem(KEY, 'exit'); }   // a theme that no longer exists (violet; red + sapphire removed 2026-12-07) -> the default 出口 Exit
         if (saved === 'red') document.documentElement.removeAttribute('data-theme');
         else document.documentElement.dataset.theme = saved;
         document.addEventListener('DOMContentLoaded', () => {
@@ -6226,9 +6214,7 @@
   <div id="themeSwitcher">
     <span id="styleLabel">换肤 Skin</span>
     <div class="ts-expand">
-      <button class="theme-dot" data-t="red"           title="China Red 华夏红"          style="background:#8B0010;"></button>
       <button class="theme-dot" data-t="sakura"        title="Sakura Night 夜樱"         style="background:#2A1018;"></button>
-      <button class="theme-dot" data-t="sapphire"      title="Midnight Sapphire 星夜蓝"  style="background:#1A3FAA;"></button>
       <button class="theme-dot" data-t="lunar"         title="Lunar 月华"               style="background:#3A5890;"></button>
       <button class="theme-dot" data-t="exit"          title="Exit 出口"                 style="background:linear-gradient(135deg,#0B0708 50%,#D8102A 50%);"></button>
       <button class="theme-dot" data-t="washi-garnet"  title="Washi · Garnet 和纸·朱砂"  style="background:linear-gradient(135deg,#EAEAEC 50%,#7A2030 50%);"></button>
