@@ -1448,6 +1448,13 @@
       .vc-fs-wrap.vc-can-rot:-webkit-full-screen #vcFsRot:hover { background: rgba(0,0,0,0.72); }
       .vc-fs-wrap.bar-hidden #vcFsRot { opacity: 0; transform: translateY(-8px); pointer-events: none; }
 
+      /* rotate icon in the control bar: one tap = full screen + turn sideways. Android only
+         (.vc-can-rot), and not in full screen, where the corner ⟲ 横屏 / 竖屏 takes over. */
+      #vcRotBtn { display: none; }
+      .vc-fs-wrap.vc-can-rot #vcRotBtn { display: flex; }
+      .vc-fs-wrap.vc-can-rot:fullscreen #vcRotBtn { display: none; }
+      .vc-fs-wrap.vc-can-rot:-webkit-full-screen #vcRotBtn { display: none; }
+
       /* "Up Next" — compact jump-ahead list; fullscreen only, toggled via 🎬. Lives inside
          .vc-fs-wrap so it paints in the fullscreen top layer without exiting. */
       #vcUpNext { display: none; }
@@ -2780,6 +2787,7 @@
                 </div>
             </div>
             <button id="vcPlBtn" onclick="vcOpenPlaylist()" title="Playlist 播放列表">🎬<span id="vcPlBadge"></span></button>
+            <button class="vc-btn" id="vcRotBtn" type="button" title="横屏全屏 Landscape full screen"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none;width:17px;height:17px"><path d="M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81 1.33-1.32zm-6.25-.77c-.59-.59-1.54-.59-2.12 0L1.75 8.11c-.59.59-.59 1.54 0 2.12l12.02 12.02c.59.59 1.54.59 2.12 0l6.36-6.36c.59-.59.59-1.54 0-2.12L10.23 1.75zm4.6 19.44L2.81 9.17l6.36-6.36 12.02 12.02-6.36 6.36zm-7.31.29C4.25 19.94 1.91 16.76 1.55 13H.05C.56 19.16 5.71 24 12 24l.66-.03-3.81-3.81-1.33 1.32z"/></svg></button>
             <button class="vc-btn" id="vcFsBtn" onclick="vcFullscreen()" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
         </div>
         <div id="vcUpNext"><div class="vcun-head"><span class="vcun-title">接下来 · Up Next</span><button id="vcUnLoop" class="vcun-hbtn" onclick="plToggleLoop()" title="循环播放 Loop">🔁</button></div><div id="vcUpNextList"></div></div>
@@ -3638,6 +3646,16 @@
           btn.onclick = function () {
               Promise.resolve(so.lock(isLand() ? 'portrait' : 'landscape'))
                   .then(label, function () { wrap.classList.remove('vc-can-rot'); });
+          };
+          // control-bar rotate icon: full screen first (browsers only lock in full screen), then landscape.
+          // Full screen refused -> nothing changes; lock refused -> stays full screen, rotate buttons hide.
+          const rb = document.getElementById('vcRotBtn');
+          if (rb) rb.onclick = function () {
+              const req = wrap.requestFullscreen || wrap.webkitRequestFullscreen;
+              if (!req) return;
+              Promise.resolve(req.call(wrap))
+                  .then(function () { return so.lock('landscape'); })
+                  .then(label, function () { if (_vcInFs()) wrap.classList.remove('vc-can-rot'); });
           };
           if (so.addEventListener) so.addEventListener('change', label);
           const onFs = function () { if (!_vcInFs()) { try { so.unlock(); } catch (e) {} } label(); };
