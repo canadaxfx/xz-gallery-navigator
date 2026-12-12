@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noai, noimageai" />
     <title>XZ Gallery Navigator</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="XZ Navigator">
+    <meta name="application-name" content="XZ Navigator">
     <script>if(location.hostname==='localhost'||location.hostname==='127.0.0.1')document.title='L · '+document.title;</script>
     <meta
       name="copyright"
@@ -1429,6 +1434,20 @@
       .vc-fs-wrap:-webkit-full-screen #vcFsClose:hover { background: rgba(0,0,0,0.72); }
       #vcFsClose svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
 
+      /* ⟲ 横屏 / 竖屏 next to the corner ✕ in full screen — Android only (class vc-can-rot set by JS) */
+      #vcFsRot { display: none; }
+      .vc-fs-wrap.vc-can-rot:fullscreen #vcFsRot,
+      .vc-fs-wrap.vc-can-rot:-webkit-full-screen #vcFsRot {
+        display: flex; align-items: center; position: absolute; top: 14px; right: 62px; z-index: 31;
+        height: 40px; padding: 0 14px; border-radius: 20px; white-space: nowrap;
+        background: rgba(0,0,0,0.5); border: none; color: #fff; cursor: pointer;
+        font-family: inherit; font-size: 14px; font-weight: 600;
+        transition: background .15s, opacity .2s ease, transform .2s ease;
+      }
+      .vc-fs-wrap.vc-can-rot:fullscreen #vcFsRot:hover,
+      .vc-fs-wrap.vc-can-rot:-webkit-full-screen #vcFsRot:hover { background: rgba(0,0,0,0.72); }
+      .vc-fs-wrap.bar-hidden #vcFsRot { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+
       /* "Up Next" — compact jump-ahead list; fullscreen only, toggled via 🎬. Lives inside
          .vc-fs-wrap so it paints in the fullscreen top layer without exiting. */
       #vcUpNext { display: none; }
@@ -2765,6 +2784,7 @@
         </div>
         <div id="vcUpNext"><div class="vcun-head"><span class="vcun-title">接下来 · Up Next</span><button id="vcUnLoop" class="vcun-hbtn" onclick="plToggleLoop()" title="循环播放 Loop">🔁</button></div><div id="vcUpNextList"></div></div>
         <button id="vcFsClose" onclick="vcExitFs()" title="退出全屏 Exit fullscreen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <button id="vcFsRot" type="button" title="横屏 / 竖屏 Rotate">⟲ 横屏</button>
         </div>
 
         <div class="photo-info-panel">
@@ -3605,6 +3625,27 @@
           _vcCloseUpNext();
           goToPhoto(i);
       }
+      // ⟲ 横屏 / 竖屏 in full screen — Android only: the only browsers where screen.orientation.lock
+      // works (iPad refuses it, iPhone plays in its own player). If it's refused anyway, the button
+      // hides for the rest of the visit — no message. Leaving full screen unlocks the orientation.
+      (function () {
+          const wrap = document.getElementById('vcFsWrap'), btn = document.getElementById('vcFsRot');
+          const so = screen.orientation;
+          if (!wrap || !btn || !so || !so.lock || !/Android/i.test(navigator.userAgent)) return;
+          wrap.classList.add('vc-can-rot');
+          const isLand = () => (so.type || '').indexOf('landscape') === 0;
+          const label = () => { btn.textContent = isLand() ? '⟲ 竖屏' : '⟲ 横屏'; };
+          btn.onclick = function () {
+              Promise.resolve(so.lock(isLand() ? 'portrait' : 'landscape'))
+                  .then(label, function () { wrap.classList.remove('vc-can-rot'); });
+          };
+          if (so.addEventListener) so.addEventListener('change', label);
+          const onFs = function () { if (!_vcInFs()) { try { so.unlock(); } catch (e) {} } label(); };
+          document.addEventListener('fullscreenchange', onFs);
+          document.addEventListener('webkitfullscreenchange', onFs);
+          label();
+      })();
+
       function vcExitFs() {
           (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
       }
