@@ -6477,15 +6477,21 @@
 (function(){
   if(!/^https?:$/.test(location.protocol)||!window.fetch)return;
   var Y=new Date().getFullYear();
-  var DATA=['curated_playlists.json','https://xz-studio-gallery.com/'+Y+'.json','https://xz-hd-gallery-misc.pages.dev/Misc_'+Y+'.json','https://xz-social-media-archive.pages.dev/'+Y+'.json'];
-  var files=[location.pathname].concat(DATA), seen={}, busy=false, box=document.getElementById('xzUpd');
+  // NOW = this year's data, checked every 5 min; OLD = earlier years' files, checked too when the visitor comes back
+  // (autosync also edits past years, e.g. a 2021 entry). yrs() lists last year down to the first year.
+  function yrs(f,first){var o=[];for(var y=Y-1;y>=first;y--)o.push(f(y));return o;}
+  var S='https://xz-studio-gallery.com/',M='https://xz-hd-gallery-misc.pages.dev/Misc_',A='https://xz-social-media-archive.pages.dev/';
+  var NOW=['curated_playlists.json',S+Y+'.json',M+Y+'.json',A+Y+'.json'];
+  var OLD=yrs(function(y){return S+y+'.json';},2019).concat(yrs(function(y){return M+y+'.json';},2016),yrs(function(y){return A+y+'.json';},2015));
+  var nowFiles=[location.pathname].concat(NOW), files=nowFiles.concat(OLD), seen={}, busy=false, box=document.getElementById('xzUpd');
   function get(p){
     return fetch(p,{cache:'no-cache'}).then(function(r){return r.ok?r.text():(r.status===404?'':null);}).catch(function(){return null;});
   }
-  function check(){
+  function check(list){
+    list=list&&list.length?list:files;
     if(busy||document.visibilityState!=='visible'||!box.hidden)return;
     busy=true;
-    Promise.all(files.map(function(p){return get(p).then(function(t){return (t!==null&&p in seen&&seen[p]!==null&&t!==seen[p])?p:'';});})).then(function(ch){
+    Promise.all(list.map(function(p){return get(p).then(function(t){return (t!==null&&p in seen&&seen[p]!==null&&t!==seen[p])?p:'';});})).then(function(ch){
       ch=ch.filter(Boolean);
       if(ch.length){
         var data=ch.some(function(p){return p!==location.pathname;});
@@ -6498,9 +6504,9 @@
   }
   function start(){
     Promise.all(files.map(function(p){return get(p).then(function(t){seen[p]=t;});})).then(function(){
-      document.addEventListener('visibilitychange',check);
-      window.addEventListener('pageshow',function(e){if(e.persisted)check();});
-      setInterval(check,5*60*1000);
+      document.addEventListener('visibilitychange',function(){check(files);});
+      window.addEventListener('pageshow',function(e){if(e.persisted)check(files);});
+      setInterval(function(){check(nowFiles);},5*60*1000);
     });
   }
   document.getElementById('xzUpdBtn').addEventListener('click',function(){location.reload();});
