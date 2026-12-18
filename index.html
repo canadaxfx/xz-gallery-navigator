@@ -196,7 +196,6 @@
       [data-theme="exit"] .pl-add-all-btn { border-color: var(--border); }
       [data-theme="exit"] .media-tab.active { box-shadow: 0 2px 8px rgba(11, 7, 8, 0.22); }
       [data-theme="exit"] .media-tab:hover { background: rgba(11, 7, 8, 0.05); color: var(--gold); }   /* was a hard-coded rose pink */
-      [data-theme="exit"] .filter-row .filter-group-tabs .media-tab:not(:last-child) { border-right-color: var(--border); }   /* Navigator */
       [data-theme="exit"] .content-section { background: var(--surface); }   /* Misc + Archive hard-code the default cream here */
       /* The tour's red doorway stage (肖战工作室 photo, 2026-10-25) fading into black behind the header, and the
          key visual's red diagonal corner band. Both sit behind everything (z-index -1). */
@@ -1087,10 +1086,11 @@
          (Studio/Misc/Archive) filters so they look like one consistent system. */
       .filter-row { display: flex; gap: 6px; max-width: 1000px; margin: 0 auto 8px; }
       .filter-row .media-filter-tabs { margin: 0; width: auto; max-width: none; }
-      .filter-row .filter-all-tabs { flex: 0 0 auto; }
-      .filter-row .filter-all-tabs .media-tab { padding: 6px 14px; flex: 0 0 auto; }
-      .filter-row .filter-group-tabs { flex: 1 1 0; min-width: 0; gap: 0; }
-      .filter-row .filter-group-tabs .media-tab:not(:last-child) { border-right: 1px solid rgba(var(--gold-dr), 0.35); }
+      /* 2026-12-17: All 全部 now sits inside the same bar, like the galleries (no separate All box, no dividers) */
+      .filter-row .filter-group-tabs { flex: 1 1 0; min-width: 0; }
+      /* EN + ZH on one line when there is room; wraps between them only on narrow screens (2026-12-17) */
+      .filter-row .media-tab { white-space: normal; text-overflow: clip; }
+      .zh-nw { white-space: nowrap; }   /* a wrap may fall between English and Chinese, never inside the Chinese */
       .media-tab {
         flex: 1;
         min-width: 0;
@@ -1120,13 +1120,17 @@
       .media-tab.active:hover { background: var(--grad-gold-h); }
       /* Shape 横/竖 menu on the All / Photos / Videos tabs (2026-12-17). Icons are drawn in CSS:
          some phone/PC fonts have no ▭ ▯ glyphs and showed an empty box. */
-      .shape-caret { display: none; font-size: 9px; opacity: 0.65; margin-left: 4px; }
-      body.has-shape .shape-caret { display: inline; }
+      .shape-caret { display: none; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 12px;
+        line-height: 18px; background: rgba(0,0,0,0.07); cursor: pointer; vertical-align: middle; }
+      .shape-caret:hover { background: rgba(0,0,0,0.15); }
+      .media-tab.active .shape-caret { background: rgba(255,255,255,0.28); }
+      body.has-shape .shape-caret { display: inline-block; }
       .shape-tag { margin-left: 4px; font-weight: 700; }
       .shape-tag:not(:empty)::before { content: "· "; }
-      /* phones: no room for "· 竖 ▾" — show just 竖, hide ▾ (a tap still opens the menu), tabs size to their text */
-      @media (max-width: 600px) { body.has-shape .shape-caret { display: none; } .shape-tag { margin-left: 3px; }
-        .shape-tag::before { content: "" !important; } body.has-shape .media-tab[data-media] { flex: 1 1 auto; } }
+      /* phones: ▾ only on the active tab, tag is just 横/竖/方, tighter padding so it all fits */
+      @media (max-width: 600px) { body.has-shape .media-tab[data-media]:not(.active) .shape-caret { display: none; }
+        .shape-caret { margin-left: 4px; padding: 0 5px; } .shape-tag { margin-left: 3px; } .shape-tag::before { content: "" !important; }
+        body.has-shape .media-tab[data-media] { flex: 1 1 auto; padding-left: 5px; padding-right: 5px; } }
       .shape-menu { display: none; position: absolute; z-index: 9999; background: #fff; border: 1px solid var(--border);
         border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.18); padding: 4px; width: max-content; }
       .shape-menu.open { display: block; }
@@ -2688,23 +2692,19 @@
         </div>
 
         <div class="filter-row" id="mediaFilterRow">
-          <div class="media-filter-tabs filter-all-tabs">
-            <button class="media-tab active" data-media="all" onclick="setMediaFilter('all')">All<br>全部</button>
-          </div>
           <div class="media-filter-tabs filter-group-tabs">
-            <button class="media-tab" data-media="photo" onclick="setMediaFilter('photo')">📷 Photos<br>图片</button>
-            <button class="media-tab" data-media="video" onclick="setMediaFilter('video')">🎬 Videos<br>视频</button>
+            <button class="media-tab active" data-media="all" onclick="setMediaFilter('all')">All <span class="zh-nw">全部</span></button>
+            <button class="media-tab" data-media="photo" onclick="setMediaFilter('photo')">📷&nbsp;Photos <span class="zh-nw">图片</span></button>
+            <button class="media-tab" data-media="video" onclick="setMediaFilter('video')">🎬&nbsp;Videos <span class="zh-nw">视频</span></button>
           </div>
         </div>
 
         <div class="filter-row" id="galleryFilterRow">
-          <div class="media-filter-tabs filter-all-tabs">
-            <button class="media-tab active" data-gallery="all" onclick="setGalleryFilter('all')">All<br>全部</button>
-          </div>
           <div class="media-filter-tabs filter-group-tabs" id="galleryFilterChips">
-            <button class="media-tab" data-gallery="studio" onclick="setGalleryFilter('studio')">Studio<br>工作室</button>
-            <button class="media-tab" data-gallery="misc" onclick="setGalleryFilter('misc')">HD Misc<br>高清-其他</button>
-            <button class="media-tab" data-gallery="archive" onclick="setGalleryFilter('archive')">Archive<br>社媒存档</button>
+            <button class="media-tab active" data-gallery="all" onclick="setGalleryFilter('all')">All <span class="zh-nw">全部</span></button>
+            <button class="media-tab" data-gallery="studio" onclick="setGalleryFilter('studio')">Studio <span class="zh-nw">工作室</span></button>
+            <button class="media-tab" data-gallery="misc" onclick="setGalleryFilter('misc')">HD&nbsp;Misc <span class="zh-nw">高清-其他</span></button>
+            <button class="media-tab" data-gallery="archive" onclick="setGalleryFilter('archive')">Archive <span class="zh-nw">社媒存档</span></button>
           </div>
         </div>
 
@@ -5742,7 +5742,7 @@
       function showShapeFilterIfData(items) {
         const has = (items || []).some(i => i && i.width);
         document.querySelectorAll(SHAPE_TABS).forEach(b => {
-          if (!b.querySelector('.shape-caret')) b.insertAdjacentHTML('beforeend', '<span class="shape-tag"></span><span class="shape-caret">▾</span>');
+          if (!b.querySelector('.shape-caret')) b.insertAdjacentHTML('beforeend', '<span class="shape-tag"></span><span class="shape-caret" title="横/竖 Shape">▾</span>');
         });
         document.body.classList.toggle('has-shape', has);
         if (!has) currentShapeFilter = 'all';
@@ -5780,10 +5780,14 @@
         updateShapeLabels();
         expandedYears.clear(); yearPaginationSettings = {}; applyAllFilters();
       }
-      // A tap on a tab runs its own onclick (picks All / Photos / Videos) first, then opens the menu.
+      // A tap on a tab only switches All / Photos / Videos (its own onclick). A tap on its ▾ also opens the menu.
       document.addEventListener('click', e => {
         const b = e.target.closest(SHAPE_TABS);
-        if (b && document.body.classList.contains('has-shape')) { updateShapeLabels(); openShapeMenu(b); return; }
+        if (b) {
+          updateShapeLabels();
+          if (e.target.closest('.shape-caret') && document.body.classList.contains('has-shape')) openShapeMenu(b); else closeShapeMenu();
+          return;
+        }
         if (!e.target.closest('#shapeMenu')) closeShapeMenu();
       });
       window.addEventListener('resize', closeShapeMenu);
