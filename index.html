@@ -1118,6 +1118,31 @@
         box-shadow: 0 1px 3px rgba(var(--gold-dr), 0.4), 0 1px 2px rgba(0, 0, 0, 0.06);
       }
       .media-tab.active:hover { background: var(--grad-gold-h); }
+      /* Shape 横/竖 menu on the All / Photos / Videos tabs (2026-12-17). Icons are drawn in CSS:
+         some phone/PC fonts have no ▭ ▯ glyphs and showed an empty box. */
+      .shape-caret { display: none; font-size: 9px; opacity: 0.65; margin-left: 4px; }
+      body.has-shape .shape-caret { display: inline; }
+      .shape-tag { margin-left: 4px; font-weight: 700; }
+      .shape-tag:not(:empty)::before { content: "· "; }
+      /* phones: no room for "· 竖 ▾" — show just 竖, hide ▾ (a tap still opens the menu), tabs size to their text */
+      @media (max-width: 600px) { body.has-shape .shape-caret { display: none; } .shape-tag { margin-left: 3px; }
+        .shape-tag::before { content: "" !important; } body.has-shape .media-tab[data-media] { flex: 1 1 auto; } }
+      .shape-menu { display: none; position: absolute; z-index: 9999; background: #fff; border: 1px solid var(--border);
+        border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.18); padding: 4px; width: max-content; }
+      .shape-menu.open { display: block; }
+      .shape-menu button { display: flex; align-items: center; gap: 9px; width: 100%; background: none; border: none;
+        padding: 8px 12px; border-radius: 7px; font: inherit; font-size: 13px; color: #333; cursor: pointer;
+        text-align: left; white-space: nowrap; }
+      .shape-menu button:hover { background: rgba(var(--gold-dr), 0.1); }
+      .shape-menu button.sel { color: var(--gold); font-weight: 700; }
+      .shape-ico { display: inline-block; flex: 0 0 auto; border: 1.5px solid currentColor; border-radius: 2px; box-sizing: border-box; }
+      .shape-ico.all { width: 14px; height: 14px; border: none; position: relative; }
+      .shape-ico.all::before, .shape-ico.all::after { content: ''; position: absolute; border: 1.5px solid currentColor; border-radius: 2px; }
+      .shape-ico.all::before { left: 0; top: 4px; width: 10px; height: 7px; }
+      .shape-ico.all::after { right: 0; top: 0; width: 6px; height: 10px; }
+      .shape-ico.landscape { width: 15px; height: 10px; }
+      .shape-ico.portrait { width: 10px; height: 15px; }
+      .shape-ico.square { width: 12px; height: 12px; }
       /* Gallery chips (Studio/HD Misc/Archive) use the site's own theme accent
          when active, same as every other tab — not a fixed per-gallery color,
          which used to clash against non-default themes. */
@@ -2680,17 +2705,6 @@
             <button class="media-tab" data-gallery="studio" onclick="setGalleryFilter('studio')">Studio<br>工作室</button>
             <button class="media-tab" data-gallery="misc" onclick="setGalleryFilter('misc')">HD Misc<br>高清-其他</button>
             <button class="media-tab" data-gallery="archive" onclick="setGalleryFilter('archive')">Archive<br>社媒存档</button>
-          </div>
-        </div>
-
-        <div class="filter-row hidden" id="shapeFilterRow">
-          <div class="media-filter-tabs filter-all-tabs">
-            <button class="media-tab active" data-shape="all" onclick="setShapeFilter('all')">All<br>全部</button>
-          </div>
-          <div class="media-filter-tabs filter-group-tabs">
-            <button class="media-tab" data-shape="landscape" onclick="setShapeFilter('landscape')">▭ Landscape<br>横</button>
-            <button class="media-tab" data-shape="portrait" onclick="setShapeFilter('portrait')">▯ Portrait<br>竖</button>
-            <button class="media-tab" data-shape="square" onclick="setShapeFilter('square')">◻ Square<br>方</button>
           </div>
         </div>
 
@@ -5712,32 +5726,67 @@
       // <option> values in #filterSource and the synonyms applied below.
       const _KNOWN_PLATFORMS = new Set(PLATFORM_FILTER_ORDER);
 
-      /* ---------- Shape filter 横/竖 — third filter row. width/height are the DISPLAYED size, written
-         by autosync into the galleries' JSON (back-filled 2026-12-17); normalizeEntry keeps them.
-         Items without them (YouTube, mp3) show only under "All". ---------- */
+      /* ---------- Shape filter 横/竖 — a ▾ menu on the All / Photos / Videos tabs. width/height are the
+         DISPLAYED size, written by autosync (back-filled 2026-12-17). Items without them (YouTube, mp3)
+         show only under 全部 All. ---------- */
       let currentShapeFilter = 'all';
+      const SHAPE_OPTS = [['all', '全部 All'], ['landscape', '横 Landscape'], ['portrait', '竖 Portrait'], ['square', '方 Square']];
+      const SHAPE_TABS = '#mediaFilterRow .media-tab[data-media]';
       function itemShape(item) {
         const w = +item.width, h = +item.height;
         if (!w || !h) return '';
         return h > w * 1.05 ? 'portrait' : (w > h * 1.05 ? 'landscape' : 'square');
       }
       function matchesShapeFilter(item) { return currentShapeFilter === 'all' || itemShape(item) === currentShapeFilter; }
-      // The row appears only once the loaded data carries sizes (the live JSON gets them as autosync publishes).
+      // Tabs get the ▾ only once the loaded data carries sizes (the live JSON gets them as autosync publishes).
       function showShapeFilterIfData(items) {
-        const row = document.getElementById('shapeFilterRow'); if (!row) return;
         const has = (items || []).some(i => i && i.width);
-        row.classList.toggle('hidden', !has);
+        document.querySelectorAll(SHAPE_TABS).forEach(b => {
+          if (!b.querySelector('.shape-caret')) b.insertAdjacentHTML('beforeend', '<span class="shape-tag"></span><span class="shape-caret">▾</span>');
+        });
+        document.body.classList.toggle('has-shape', has);
         if (!has) currentShapeFilter = 'all';
+        updateShapeLabels();
+      }
+      // The active tab shows the chosen shape, e.g. "📷 Photos · 竖"
+      function updateShapeLabels() {
+        const ch = { landscape: '横', portrait: '竖', square: '方' }[currentShapeFilter] || '';
+        document.querySelectorAll(SHAPE_TABS).forEach(b => {
+          const t = b.querySelector('.shape-tag'); if (t) t.textContent = b.classList.contains('active') ? ch : '';
+        });
+      }
+      function closeShapeMenu() { const m = document.getElementById('shapeMenu'); if (m) m.classList.remove('open'); }
+      function openShapeMenu(btn) {
+        let m = document.getElementById('shapeMenu');
+        if (!m) {
+          m = document.createElement('div'); m.id = 'shapeMenu'; m.className = 'shape-menu';
+          m.innerHTML = SHAPE_OPTS.map(([v, t]) => `<button type="button" data-shape="${v}"><span class="shape-ico ${v}"></span>${t}</button>`).join('');
+          m.addEventListener('click', e => {
+            const o = e.target.closest('button[data-shape]'); if (!o) return;
+            e.stopPropagation(); setShapeFilter(o.dataset.shape);
+          });
+          document.body.appendChild(m);
+        }
+        m.querySelectorAll('button').forEach(o => o.classList.toggle('sel', o.dataset.shape === currentShapeFilter));
+        m.classList.add('open');
+        const r = btn.getBoundingClientRect(), w = m.offsetWidth;
+        const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), document.documentElement.clientWidth - w - 8);
+        m.style.left = (left + window.scrollX) + 'px';
+        m.style.top = (r.bottom + window.scrollY + 4) + 'px';
       }
       function setShapeFilter(shape) {
         currentShapeFilter = shape;
-        expandedYears.clear();
-        yearPaginationSettings = {};
-        document.querySelectorAll('#shapeFilterRow .media-tab').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.shape === shape);
-        });
-        applyAllFilters();
+        closeShapeMenu();
+        updateShapeLabels();
+        expandedYears.clear(); yearPaginationSettings = {}; applyAllFilters();
       }
+      // A tap on a tab runs its own onclick (picks All / Photos / Videos) first, then opens the menu.
+      document.addEventListener('click', e => {
+        const b = e.target.closest(SHAPE_TABS);
+        if (b && document.body.classList.contains('has-shape')) { updateShapeLabels(); openShapeMenu(b); return; }
+        if (!e.target.closest('#shapeMenu')) closeShapeMenu();
+      });
+      window.addEventListener('resize', closeShapeMenu);
 
       function matchesActiveFilters(item) {
         if (currentGalleryFilter !== 'all' && item._gallery !== currentGalleryFilter) return false;
