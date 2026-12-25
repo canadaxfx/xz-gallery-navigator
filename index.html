@@ -3458,6 +3458,7 @@
           currentPhotoGroup = group || [...playlist];
           currentPhotoIndex = index;
           document.getElementById('photoModal').classList.remove('hidden');
+          viewerPushHistory();
           updateModalContent();
           generateThumbnails();
           updateNavigationButtons();
@@ -3861,6 +3862,7 @@
         currentPhotoGroup = [featuredEntry()];
         currentPhotoIndex = 0;
         document.getElementById('photoModal').classList.remove('hidden');
+        viewerPushHistory();
         updateModalContent();
         generateThumbnails();
         updateNavigationButtons();
@@ -3981,6 +3983,7 @@
         currentPhotoGroup = videos;
         currentPhotoIndex = 0;
         document.getElementById('photoModal').classList.remove('hidden');
+        viewerPushHistory();
         updateModalContent();
         generateThumbnails();
         updateNavigationButtons();
@@ -4243,6 +4246,7 @@
 
         const modal = document.getElementById("photoModal");
         modal.classList.remove("hidden");
+        viewerPushHistory();
 
         updateModalContent();
         generateThumbnails();
@@ -4495,28 +4499,22 @@
         const _isYT = isYouTubeUrl(photo.url);
         const _isAudio = isAudioUrl(photo.url);
 
-        let ytFrame = document.getElementById('modalYouTube');
-        if (!_isYT && ytFrame) {
-          ytFrame.src = '';
-          ytFrame.classList.add('hidden');
-          ytFrame.parentNode && ytFrame.parentNode.classList.remove('yt-active');
-        }
+        // A new iframe per video: changing an existing iframe's src adds a browser-history entry,
+        // which would swallow the visitor's Back press.
+        removeYouTubeFrame();
 
         if (_isYT) {
           imgElement.classList.add("hidden");
           videoElement.classList.add("hidden");
           if (videoElement) { videoElement.pause(); videoElement.src = ''; }
-          if (!ytFrame) {
-            ytFrame = document.createElement('iframe');
-            ytFrame.id = 'modalYouTube';
-            ytFrame.className = 'modal-youtube';
-            ytFrame.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
-            ytFrame.setAttribute('allowfullscreen', '');
-            videoElement.parentNode.insertBefore(ytFrame, videoElement.nextSibling);
-          }
-          ytFrame.classList.remove('hidden');
-          videoElement.parentNode.classList.add('yt-active');
+          const ytFrame = document.createElement('iframe');
+          ytFrame.id = 'modalYouTube';
+          ytFrame.className = 'modal-youtube';
+          ytFrame.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+          ytFrame.setAttribute('allowfullscreen', '');
           ytFrame.src = `https://www.youtube.com/embed/${getYouTubeId(photo.url)}?autoplay=1&rel=0`;
+          videoElement.parentNode.insertBefore(ytFrame, videoElement.nextSibling);
+          videoElement.parentNode.classList.add('yt-active');
         } else if (_isVid || isPlayableVideo(photo.url) || isClip(photo)) {
           imgElement.classList.add("hidden");
           document.getElementById('modalAudioWrap').classList.add('hidden');
@@ -4824,7 +4822,40 @@
         }
       }
 
+      /* ---------- Browser / phone Back closes the open photo ----------
+         Opening the viewer adds ONE history entry; next/previous photo adds none, so a single Back
+         always returns to the grid. Closing with ×, Escape or the backdrop removes that entry again. */
+      let _viewerBackPending = false;
+      function viewerIsOpen() { return !document.getElementById("photoModal").classList.contains("hidden"); }
+      function viewerPushHistory() {
+        if (!_viewerBackPending && !(history.state && history.state.photoViewer)) history.pushState({ photoViewer: 1 }, "");
+      }
+      window.addEventListener("popstate", () => {
+        if (_viewerBackPending) {            // our own history.back() from closeModal()
+          _viewerBackPending = false;
+          if (viewerIsOpen()) viewerPushHistory();   // reopened before it finished
+          return;
+        }
+        if (viewerIsOpen() && !(history.state && history.state.photoViewer)) {
+          if (_vcInFs()) vcExitFs();
+          hideViewer();
+        }
+      });
+
+      function removeYouTubeFrame() {
+        const ytFrame = document.getElementById('modalYouTube');
+        if (!ytFrame) return;
+        ytFrame.parentNode.classList.remove('yt-active');
+        ytFrame.remove();
+      }
+
       function closeModal() {
+        if (!viewerIsOpen()) return;
+        hideViewer();
+        if (history.state && history.state.photoViewer) { _viewerBackPending = true; history.back(); }
+      }
+
+      function hideViewer() {
         const videoElement = document.getElementById("modalVideo");
         if (videoElement) {
           videoElement.pause();
@@ -4835,12 +4866,7 @@
         if (audioEl) { audioEl.pause(); audioEl.src = ''; }
         const audioWrap = document.getElementById('modalAudioWrap');
         if (audioWrap) { audioWrap.classList.add('hidden'); audioWrap.style.display = ''; }
-        const ytFrame = document.getElementById('modalYouTube');
-        if (ytFrame) {
-          ytFrame.src = '';
-          ytFrame.classList.add('hidden');
-          ytFrame.parentNode && ytFrame.parentNode.classList.remove('yt-active');
-        }
+        removeYouTubeFrame();
         document.getElementById("photoModal").classList.add("hidden");
         document.removeEventListener("keydown", handleKeyboardNavigation);
         if (playlistMode) { playlistMode = false; plRender(); }
