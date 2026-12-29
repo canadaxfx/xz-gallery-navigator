@@ -4386,6 +4386,7 @@
       }
       function showPlatformPopover(triggerBtn, links) {
         const pop = _getPlatformPop();
+        if (pop.style.display === 'block') { pop.style.display = 'none'; return; }   // second tap closes it
         const cs = getComputedStyle(triggerBtn);
         pop.style.backgroundImage = cs.backgroundImage;
         pop.style.backgroundColor = cs.backgroundColor;
@@ -5782,6 +5783,8 @@
         });
       }
       function closeShapeMenu() { const m = document.getElementById('shapeMenu'); if (m) m.classList.remove('open'); }
+      let shapeMenuBtn = null;   // the tab whose menu is open: a second tap on its arrow closes it
+      function shapeMenuOpenFor(btn) { const m = document.getElementById('shapeMenu'); return !!m && m.classList.contains('open') && shapeMenuBtn === btn; }
       function openShapeMenu(btn) {
         let m = document.getElementById('shapeMenu');
         if (!m) {
@@ -5794,7 +5797,7 @@
           document.body.appendChild(m);
         }
         m.querySelectorAll('button').forEach(o => o.classList.toggle('sel', o.dataset.shape === currentShapeFilter));
-        m.classList.add('open');
+        m.classList.add('open'); shapeMenuBtn = btn;
         const r = btn.getBoundingClientRect(), w = m.offsetWidth;
         const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), document.documentElement.clientWidth - w - 8);
         m.style.left = (left + window.scrollX) + 'px';
@@ -5811,7 +5814,7 @@
         const b = e.target.closest(SHAPE_TABS);
         if (b) {
           updateShapeLabels();
-          if (e.target.closest('.shape-caret') && document.body.classList.contains('has-shape')) openShapeMenu(b); else closeShapeMenu();
+          if (e.target.closest('.shape-caret') && document.body.classList.contains('has-shape') && !shapeMenuOpenFor(b)) openShapeMenu(b); else closeShapeMenu();
           return;
         }
         if (!e.target.closest('#shapeMenu')) closeShapeMenu();
