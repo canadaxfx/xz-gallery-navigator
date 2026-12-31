@@ -3140,7 +3140,7 @@
 // ============================================================
 
       /* ---------- Core Variables ---------- */
-      const DATA_VER = '20261117-1'; // this site's own asset version (unrelated to each gallery's own DATA_VER)
+      const DATA_VER = '20261231-1'; // this site's own asset version (unrelated to each gallery's own DATA_VER)
 
       // Source galleries — each origin's JSON responses already send
       // Access-Control-Allow-Origin: * (confirmed live), so these are
@@ -4986,48 +4986,50 @@
       // gallery's convention, honored here too) — stashed in _rawPhotoData so
       // the secret-trigger unlock below can re-derive photoData instantly
       // without re-fetching anything over the network.
-      // Same-date Archive entries follow the Archive gallery's own order (its
-      // loadData() sort): grouped by post (postGroup || link), then platform
-      // (ARCHIVE_PLATFORM_ORDER), then screenshot before attached, else original
-      // JSON order. Only Archive items are reordered, and only among the slots
-      // they already hold within that date — Studio/Misc keep their exact
-      // positions (a plain mixed-gallery comparator wouldn't be a consistent order).
+      // Order: date (newest first), then publishing time (postTime, Beijing time,
+      // newest first; posts without a time last that day), then gallery. Entries of
+      // one Archive post share the post's earliest time (as in the Archive gallery)
+      // and follow its order: post (postGroup || link), platform, screenshot before
+      // attached. Everything else keeps its gallery's JSON order.
       const ARCHIVE_PLATFORM_ORDER = ['weibo', 'oasis', 'ins', 'douyin', 'rednote', 'x', 'twitter'];
-      function orderArchiveWithinDates(photos) {
+      function sortPhotosByTime(photos, rawPhotos) {
+        const archKey = p => p._gallery === 'archive' ? (p.postGroup || p.link || '') : '';
+        const groupTime = new Map();
+        rawPhotos.forEach(p => {
+          const k = archKey(p);
+          if (!k || !p.postTime) return;
+          const dk = p.date + '|' + k;
+          if (!groupTime.has(dk) || p.postTime < groupTime.get(dk)) groupTime.set(dk, p.postTime);
+        });
         const rank = p => { const i = ARCHIVE_PLATFORM_ORDER.indexOf((p.platform || [])[0]); return i === -1 ? 99 : i; };
-        const cmp = (a, b) => {
-          const ag = a.postGroup || a.link || '', bg = b.postGroup || b.link || '';
-          const gc = ag.localeCompare(bg);
-          if (gc !== 0) return gc;
-          if (ag) {
-            const pc = rank(a) - rank(b);
-            if (pc !== 0) return pc;
-            const tc = (a.type === 'screenshot' ? 0 : 1) - (b.type === 'screenshot' ? 0 : 1);
-            if (tc !== 0) return tc;
+        const cmpText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+        photos.forEach((p, i) => {
+          const k = archKey(p);
+          p._ord = i;
+          p._time = (k ? groupTime.get(p.date + '|' + k) : p.postTime) || '';
+        });
+        photos.sort((a, b) => {
+          const c = cmpText(b.date, a.date) || cmpText(b._time, a._time)
+            || (GALLERY_DEDUP_PRIORITY[a._gallery] ?? 99) - (GALLERY_DEDUP_PRIORITY[b._gallery] ?? 99);
+          if (c !== 0) return c;
+          if (a._gallery === 'archive') {
+            const ag = archKey(a), gc = ag.localeCompare(archKey(b));
+            if (gc !== 0) return gc;
+            if (ag) {
+              const pc = rank(a) - rank(b)
+                || (a.type === 'screenshot' ? 0 : 1) - (b.type === 'screenshot' ? 0 : 1);
+              if (pc !== 0) return pc;
+            }
           }
           return a._ord - b._ord;
-        };
-        photos.forEach((p, i) => { p._ord = i; });
-        let start = 0;
-        while (start < photos.length) {
-          let end = start;
-          while (end < photos.length && photos[end].date === photos[start].date) end++;
-          const slots = [];
-          for (let i = start; i < end; i++) if (photos[i]._gallery === 'archive') slots.push(i);
-          if (slots.length > 1) {
-            const arch = slots.map(i => photos[i]).sort(cmp);
-            slots.forEach((slot, k) => { photos[slot] = arch[k]; });
-          }
-          start = end;
-        }
+        });
       }
 
       function commitPhotoData(rawPhotos) {
         _rawPhotoData = rawPhotos;
         const visible = window._xzShowAll ? rawPhotos.slice() : rawPhotos.filter(p => !p.hidden);
         const photos = dedupeCrossGalleryByUrl(visible);
-        photos.sort((a, b) => new Date(b.date) - new Date(a.date));
-        orderArchiveWithinDates(photos);
+        sortPhotosByTime(photos, rawPhotos);
         photos.forEach((photo, index) => { photo.id = index + 1; });
 
         photoData = photos;
