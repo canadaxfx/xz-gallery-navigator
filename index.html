@@ -3148,23 +3148,26 @@
       // Muted professional trio, chosen from visual samples — navy / slate /
       // charcoal, avoiding yellow/green and distinct from the platform badge
       // colors (weibo gold, rednote/rednote-adjacent reds, twitter blue, etc).
+      // Newest first, up to the current year in Beijing (UTC+8); a year without a file yet is skipped.
+      const LATEST_YEAR = Math.max(2027, new Date(Date.now() + 8 * 3600e3).getUTCFullYear());
+      const yearsFrom = (start) => Array.from({ length: LATEST_YEAR - start + 1 }, (_, i) => LATEST_YEAR - i);
       const GALLERY_META = {
         studio: {
           name: 'XZ Studio Gallery', label: 'Studio', short: 'STU',
           base: 'https://xz-studio-gallery.com/',
-          years: [2026,2025,2024,2023,2022,2021,2020,2019],
+          years: yearsFrom(2019),
           file: (y) => `${y}.json`,
         },
         misc: {
           name: 'XZ HD Gallery Misc', label: 'HD Misc', short: 'MISC',
           base: 'https://xz-hd-gallery-misc.pages.dev/',
-          years: [2026,2025,2024,2023,2022,2021,2020,2019,2018,2017,2016],
+          years: yearsFrom(2016),
           file: (y) => `Misc_${y}.json`,
         },
         archive: {
           name: 'XZ Social Media Archive', label: 'Archive', short: 'ARCH',
           base: 'https://xz-social-media-archive.pages.dev/',
-          years: [2026,2025,2024,2023,2022,2021,2020,2019,2018,2017,2016,2015],
+          years: yearsFrom(2015),
           file: (y) => `${y}.json`,
         },
       };
@@ -5049,7 +5052,8 @@
         if (window.cselBuild) window.cselBuild('filterYear');
       }
 
-      // Loading strategy: fetch just the newest year from each gallery first (fast
+      // Loading strategy: fetch just the newest two years from each gallery first (two, because
+      // in early January the newest year is empty or has no file yet) (fast
       // first paint, ~2000 of the ~13,500 total items), render immediately, then
       // fetch every remaining year in the background and silently merge it in —
       // re-running whatever search/filter is active once it lands. Nothing here
@@ -5058,7 +5062,7 @@
       async function loadPhotoData() {
         try {
           const fastYears = {};
-          for (const [gid, g] of Object.entries(GALLERY_META)) fastYears[gid] = [g.years[0]];
+          for (const [gid, g] of Object.entries(GALLERY_META)) fastYears[gid] = g.years.slice(0, 2);
 
           const fastPhotos = await fetchGalleryYears(fastYears);
           if (!fastPhotos.length) throw new Error("No valid photo data found");
@@ -5067,7 +5071,7 @@
           initializeTimeline();
 
           const remainingYears = {};
-          for (const [gid, g] of Object.entries(GALLERY_META)) remainingYears[gid] = g.years.slice(1);
+          for (const [gid, g] of Object.entries(GALLERY_META)) remainingYears[gid] = g.years.slice(2);
           loadRemainingInBackground(remainingYears);
         } catch (err) {
           console.error("Failed to load photo data:", err);
